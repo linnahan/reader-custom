@@ -2,13 +2,6 @@ MIT License
 
 Copyright (c) 2026 linnahan
 
-Scope note: this license applies only to the original modifications and
-additions made by linnahan in this repository ("Reader Custom"). It does not
-grant any rights to the upstream binbyu/Reader source code, which the upstream
-author currently provides without a LICENSE file, nor to third-party
-components under 3rdparty/, whose copyright and license terms belong to their
-respective authors.
-
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights

@@ -28,7 +28,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build_reader.ps1
 
 ## 许可说明
 
-上游仓库 `binbyu/Reader` 当前未提供 `LICENSE` 文件（GitHub API 返回 `license: null`），上游源码的版权归原作者所有。本仓库中由 linnahan 新增或修改的定制部分采用 MIT License（Copyright (c) 2026 linnahan，详见 `LICENSE`）；该许可不覆盖上游源码与 `3rdparty/` 第三方库，这些部分仍归各自作者所有。如需再分发上游部分，请先确认上游作者授权。
+上游仓库 `binbyu/Reader` 当前未提供 `LICENSE` 文件（GitHub API 返回 `license: null`），上游源码的版权归原作者所有。本仓库中由 linnahan 新增或修改的定制部分采用 MIT License（Copyright (c) 2026 linnahan，详见 `LICENSE`，许可作用范围见 `NOTICE`）；该许可不覆盖上游源码与 `3rdparty/` 第三方库，这些部分仍归各自作者所有。如需再分发上游部分，请先确认上游作者授权。
 
 ---
 
