@@ -1,7 +1,7 @@
 # Reader Custom（个人定制版）
 
 > 基于 [binbyu/Reader](https://github.com/binbyu/Reader)（master `c7acef2`，显示版本 3.1.6.5）的 Windows 桌面 TXT 阅读器个人定制版，当前为 **v6（2026-12-30）**。
-> 本仓库是私人仓库，用于保存源码与版本记录，不是上游官方仓库。
+> 本仓库是基于上游源码的公开个人定制版，用于保存源码与版本记录，不是上游官方仓库。
 
 ## 定制内容
 
@@ -28,7 +28,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build_reader.ps1
 
 ## 许可说明
 
-上游仓库 `binbyu/Reader` 当前未提供 `LICENSE` 文件（GitHub API 返回 `license: null`）。本仓库仅作个人私有版本管理，不附带任何再分发许可；如需公开或再分发，请先确认上游作者授权。第三方库位于 `3rdparty/`，其版权归各自作者所有。
+上游仓库 `binbyu/Reader` 当前未提供 `LICENSE` 文件（GitHub API 返回 `license: null`），上游源码的版权归原作者所有。本仓库中由 linnahan 新增或修改的定制部分采用 MIT License（Copyright (c) 2026 linnahan，详见 `LICENSE`）；该许可不覆盖上游源码与 `3rdparty/` 第三方库，这些部分仍归各自作者所有。如需再分发上游部分，请先确认上游作者授权。
 
 ---
 
