@@ -1,203 +1,145 @@
-# Reader Custom（个人定制版）
+# Reader Custom
 
-> 基于 [binbyu/Reader](https://github.com/binbyu/Reader)（master `c7acef2`，显示版本 3.1.6.5）的 Windows 桌面 TXT 阅读器个人定制版，当前为 **v6（2026-12-30）**。
-> 本仓库是基于上游源码的公开个人定制版，用于保存源码与版本记录，不是上游官方仓库。
+![Reader Custom](docs/images/banner.png)
 
-## 定制内容
+**轻量的原生 Windows 离线阅读器 — 基于 binbyu/Reader 的个人定制版**
 
-编译目标为 **x64 Release、networkless**（构建时从 `Reader.vcxproj` 预处理器定义中移除 `ENABLE_NETWORK;`），工具集 MSVC v143（Visual Studio Build Tools）。
+[English](README.en.md) · v6 · C++ / Win32 x64 · networkless · 自定义修改采用 MIT
 
-- **后台自动隐藏 / 快捷唤起**：窗口不在前台时可自动隐藏，使用快捷键或再次运行程序可恢复；窗口置前、焦点与自动隐藏定时器在定制版中做了加固。
-- **第四版**（v4）：放宽键盘钩子焦点判定、`IDT_AUTOHIDE` 定时器焦点自愈，`showWindow(true)` 时设置焦点。
-- **第五版**（v5，Win10 22H2 适配）：新增 `SingleApp::bringToForeground` 统一置前；程序在允许静默提权的系统上以 `--restore-helper <mainWnd> <mainPid>` 拉起高权限恢复助手，处理 Win10 UIPI 下普通权限进程收不到高权限前台窗口按键的问题；再次启动 `pr`（第二实例）通过 `AllowSetForegroundWindow` + `WM_RESTORE_WINDOW` 唤起已有窗口。系统会弹 UAC 时不启动助手，保留原逻辑。
-- **第六版**（v6）：修复「单按 Ctrl 就把隐藏窗口恢复」的缺陷。`Reader/utils/SingleApp.cpp` 与 `Reader/ui/MainWin.cpp` 在每次按键事件中用 `GetAsyncKeyState` 实时校正另一个修饰键（当前键仍以键盘事件为准），并增加触发锁存：只有 Ctrl 与 Alt 实际同时按住且窗口隐藏时才触发一次恢复，任一键未按住即复位。
+> 本仓库是基于 [binbyu/Reader](https://github.com/binbyu/Reader)（`master` 分支 `c7acef2`，显示版本 3.1.6.5）源码的公开个人定制版，用于保存定制修改、构建脚本与版本记录。**它不是上游官方仓库。**
 
-修改集中在 `Reader/utils/SingleApp.cpp`、`Reader/utils/SingleApp.h`、`Reader/ui/MainWin.cpp`、`Reader/common/main.cpp` 等文件；其余为上游源码。上游 `README.md` 原文保留在本节下方。
+## 界面预览
+
+![Reader Custom 界面示意](docs/images/overview.png)
+
+> 图片为**界面示意图 · 演示数据 / UI mockup**，用来展示阅读界面与排版选项；实际界面与内容取决于你的书籍与设置。
+
+## 项目简介
+
+Reader 是使用原生 Win32 API 与 C/C++ 开发的轻量桌面阅读器，不依赖额外的运行框架，启动快、资源占用低。本定制版基于上游源码，重点解决 **Windows 10 22H2 下的后台自动隐藏与快捷键恢复**问题，并构建为纯本地的 **x64 Release、networkless** 版本。
+
+当前定制版的主要改动集中在 `Reader\utils\SingleApp.cpp`、`Reader\utils\SingleApp.h`、`Reader\ui\MainWin.cpp`、`Reader\common\main.cpp` 等文件。
+
+## 功能概览
+
+### 阅读与排版（继承自上游）
+
+- **本地电子书格式**：TXT、EPUB、MOBI；TXT 内置编码自动识别，减少乱码。
+- **原生轻量**：C/C++ 与 Win32 API 实现，启动快，内存占用低。
+- **阅读显示**：窗口透明度与字体透明度、无边框极简模式、全屏、窗口置顶、背景纯色/取色/背景图平铺、鼠标移出窗口自动隐藏、快速隐藏。
+- **排版调节**：字体、字号、颜色、字距、行距、段距、内边距、压缩空行、首行缩进、英文自动换行（Word wrap）。
+- **渲染**：Direct2D 硬件加速，旧系统可降级到 GDI+。
+- **翻页与导航**：自动翻页、左右侧区域点击翻页、滚轮平滑滚动、按百分比跳转、全文查找、书签、章节跳转。
+- **目录解析**：支持用自定义正则解析 TXT 章节目录，方便长篇小说定位。
+- **缓存转换工具**：`tool\olweb2txt.exe` 可把缓存文件转换为标准 `.txt` 文本。
+
+### 关于 networkless
+
+本定制版在构建时从 `Reader\Reader.vcxproj` 的预处理器定义中移除了 `ENABLE_NETWORK;`，因此**不会编译在线书源、网络连载抓取与 Legado 局域网 Web 阅读等联网模块**。本版本面向离线阅读：打开本地 TXT / EPUB / MOBI 文件、调整排版、快捷键与自动隐藏均可在离线环境使用。上游文档中有关在线书源、刷新目录（`F5` / `Ctrl+F5`）的说明不适用于本构建。
+
+### 定制改进
+
+1. **后台自动隐藏与快捷恢复**
+   - 窗口不在前台时可按设置自动隐藏；使用恢复热键或再次运行程序可以重新唤起。
+   - 定制版加固了窗口置前、焦点设置与自动隐藏定时器之间的协作。
+
+2. **v4：键盘钩子与焦点自愈**
+   - 放宽键盘钩子的焦点判定条件，避免隐藏窗口后按键事件收不到。
+   - 在 `IDT_AUTOHIDE` 自动隐藏定时器中加入焦点自愈逻辑。
+   - `showWindow(true)` 显示窗口时主动设置焦点。
+
+3. **v5：Windows 10 22H2 适配**
+   - 新增 `SingleApp::bringToForeground`，统一窗口置前逻辑。
+   - 针对 Windows 10 的 UIPI（用户界面特权隔离）限制：普通权限进程在处于前台的高权限窗口上收不到按键，因此在允许静默提权的系统上，以 `--restore-helper <mainWnd> <mainPid>` 拉起高权限恢复助手，由助手完成窗口唤起。
+   - 再次运行程序（第二实例）时，通过 `AllowSetForegroundWindow` 与 `WM_RESTORE_WINDOW` 唤起已经存在的窗口。
+   - 如果系统会弹出 UAC 提示，则不启动恢复助手，保留原有恢复逻辑。
+
+4. **v6：修复「单按 Ctrl 就恢复隐藏窗口」**
+   - `Reader\utils\SingleApp.cpp` 与 `Reader\ui\MainWin.cpp` 在每次按键事件中用 `GetAsyncKeyState` 实时校正另一个修饰键的状态（当前按键仍以键盘事件为准）。
+   - 增加触发锁存：只有 **Ctrl 与 Alt 实际同时按住**且窗口处于隐藏状态时才触发一次恢复；任一键未按住即复位，避免单按 Ctrl 误唤醒。
+   - 对应的恢复热键是同时按住 `Ctrl + Alt`（`Ctrl` 与 `Alt` 修饰键）。
 
 ## 构建
 
-需要：**Visual Studio Build Tools（MSVC v143，含 MSBuild）**，Windows 10 SDK 10.0。仓库根目录提供了一键脚本：
+### 环境要求
+
+- Windows x64；
+- Visual Studio Build Tools（MSVC v143，包含 MSBuild 与 C++ 工具集）；
+- Windows 10 SDK 10.0；
+- PowerShell 5.1 或更高版本。
+
+### 一键构建
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build_reader.ps1
 ```
 
-脚本会自动查找 MSBuild（优先 `MSBUILD_EXE` 环境变量，其次 `vswhere`，再尝试常见的 `C:\VSBuildTools` 安装位置），临时移除 `Reader\Reader.vcxproj` 中的 `ENABLE_NETWORK;` 以构建 networkless 版本，在 `finally` 中恢复工程文件。输出 `x64\Release\Reader.exe`，日志写入 `build\build.log`。
+构建脚本会：
 
-上游自带的 `rebuild.bat` 会构建多个平台/网络变体，本定制版只使用 x64 Release networkless。
+1. 依次查找 MSBuild：环境变量 `MSBUILD_EXE` → `vswhere` 找到的最新实例 → 常见的 `C:\VSBuildTools\MSBuild\Current\Bin\MSBuild.exe` 与 Visual Studio 安装路径；
+2. 临时移除 `Reader\Reader.vcxproj` 中的 `ENABLE_NETWORK;`（构建完成后在 `finally` 中恢复原文件）；
+3. 清理并构建 `Release|x64`，日志写入 `build\build.log`；
+4. 在 `x64\Release\Reader.exe` 生成最终程序，并打印文件大小与 SHA256。
 
-## 许可说明
+上游自带的 `rebuild.bat` 会构建多个平台与联网/无网络变体；本定制版只使用 **x64 Release networkless**。
 
-上游仓库 `binbyu/Reader` 当前未提供 `LICENSE` 文件（GitHub API 返回 `license: null`），上游源码的版权归原作者所有。本仓库中由 linnahan 新增或修改的定制部分采用 MIT License（Copyright (c) 2026 linnahan，详见 `LICENSE`，许可作用范围见 `NOTICE`）；该许可不覆盖上游源码与 `3rdparty/` 第三方库，这些部分仍归各自作者所有。如需再分发上游部分，请先确认上游作者授权。
+### 产物
 
----
+```text
+x64\Release\Reader.exe
+```
 
-# Reader
+构建目录、日志与中间文件属于本地生成物。若使用 Visual Studio 打开解决方案，请自行确认目标平台为 `x64`、配置为 `Release`，且未定义 `ENABLE_NETWORK`。
 
-<p align="center">
-  <img src="doc/images/reader.ico" alt="Reader Logo" width="80" height="80" onerror="this.style.display='none'"/>
-</p>
+## 使用说明
 
-<p align="center">
-  <strong>基于 Win32 API 开发的原生 Windows 电子书阅读器</strong><br>
-  轻量简洁 · 低资源占用 · 支持本地与在线阅读
-</p>
+- 直接运行 `Reader.exe`，使用 `Ctrl + O` 或把电子书文件拖入窗口打开；支持本地 TXT、EPUB、MOBI。
+- 所有快捷键均可在菜单 **【设置】 > 【按键设置】** 中自行修改。常用默认快捷键：
+  - **打开文件**：`Ctrl + O`
+  - **全文查找**：`Ctrl + F`；**按百分比跳转**：`Ctrl + G`
+  - **字体放大 / 缩小**：`Ctrl + =` / `Ctrl + -`
+  - **窗口置顶**：`Ctrl + T`；**全屏**：`F11` / `Esc`；**无边框**：`F12`
+  - **快速隐藏 / 显示**：`Alt + H`（也可同时按鼠标左右键）
+  - **鼠标移出窗口后自动隐藏开关**：`Ctrl + Alt + Shift + P`
+  - **翻页**：`←` / `→`；**章节跳转**：`Ctrl + ←` / `Ctrl + →`；**自动翻页**：`空格`
+  - **书签**：`Ctrl + M`；**编辑与复制模式**：`Ctrl + E`
+- 定制版中，窗口自动隐藏或收起后，同时按住 `Ctrl + Alt` 可恢复；再次运行 `Reader.exe` 也会唤起已有窗口（v5 逻辑）。
+- 设置保存在程序同级目录的 `.settings.json`（早期版本为隐藏文件 `.cache.dat`）。如需恢复默认设置，退出程序后删除该文件再重新启动。
 
-<p align="center">
-  <a href="https://github.com/binbyu/Reader/releases"><img src="https://img.shields.io/github/v/release/binbyu/Reader?color=blue&label=Release" alt="Release"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Changelog-更新日志-blue.svg" alt="Changelog"></a>
-  <a href="https://github.com/binbyu/Reader/stargazers"><img src="https://img.shields.io/github/stars/binbyu/Reader?color=brightgreen" alt="Stars"></a>
-  <a href="https://github.com/binbyu/Reader/blob/master/LICENSE"><img src="https://img.shields.io/badge/License-Open%20Source-orange.svg" alt="License"></a>
-  <img src="https://img.shields.io/badge/Platform-Windows-lightgrey.svg" alt="Platform">
-</p>
+更完整的按键、书源（仅上游联网版）与高级功能说明见 `misc\readme.txt`、`doc\bs.md` 与 `CHANGELOG.md`；上游 README 原文存档在 [`docs/UPSTREAM-README.md`](docs/UPSTREAM-README.md)。
 
-<p align="center">
-  <a href="#-核心功能">核心功能</a> •
-  <a href="#-下载与版本说明">下载与版本</a> •
-  <a href="#-使用指南与相关文档">文档指南</a> •
-  <a href="#-常用快捷键">快捷键</a> •
-  <a href="CHANGELOG.md">更新日志</a> •
-  <a href="#-免责声明">免责声明</a>
-</p>
+## 仓库结构
 
----
+```text
+Reader\                 C++ 源码与工程文件（Reader.sln、Reader.vcxproj 等）
+3rdparty\               第三方库（各自许可证见目录内文件）
+doc\                    上游文档与图片资源
+misc\                   上游参考手册与示例
+tool\                   辅助工具（含 olweb2txt.exe）
+Reader.sln              Visual Studio 解决方案
+Reader\Reader.vcxproj   项目文件
+build_reader.ps1        本定制版的一键 x64 networkless 构建脚本
+build\                  本地构建日志（生成物）
+x64\                    构建输出（生成物）
+LICENSE                 由 linnahan 新增/修改部分的 MIT 许可
+NOTICE                  许可作用范围说明
+docs\images\            README 示意图
+docs\UPSTREAM-README.md 上游 README 原文存档
+```
 
-## 📖 项目简介
+## 许可与归属
 
-**Reader** 是一款开源、免费的 Windows 平台轻量级小说阅读器。程序基于原生 Win32 API 与 C/C++ 开发，不依赖任何第三方运行时框架，体积小巧，启动迅速，内存资源占用低。
+- **上游项目**：[binbyu/Reader](https://github.com/binbyu/Reader)，本仓库基于其 `master` 分支 `c7acef2`（显示版本 3.1.6.5）。上游源码的版权归上游作者所有。上游仓库目前**没有提供 `LICENSE` 文件**（GitHub API 返回 `license: null`），因此不能将上游代码视为 MIT 或任意开源许可授权。
+- **本定制版新增或修改的部分**：由 linnahan 完成，采用 MIT License，Copyright (c) 2026 linnahan，详见 [`LICENSE`](LICENSE)。
+- **许可范围**：`LICENSE` 仅适用于 linnahan 新增或修改的部分，不授予上游代码或 `3rdparty\` 中第三方库的任何权利。详见 [`NOTICE`](NOTICE)。`3rdparty\` 下的组件仍适用其各自目录中的版权与许可条款。
+- **再分发**：如需再分发本仓库中的上游源码或其衍生部分，请先确认上游作者的授权与适用条款；本仓库只是个人定制与源码留档，不代表上游官方立场。
+- 上游 README 原文中的徽章、联系方式与免责声明属于上游项目；存档见 [`docs/UPSTREAM-README.md`](docs/UPSTREAM-README.md)。
 
-软件支持本地主流电子书格式（TXT、EPUB、MOBI），支持基于规则的在线书源解析与阅读，并支持接入局域网内的开源阅读 (Legado) Web 服务。同时提供了细致的排版设置、无边框显示、窗口透明度调节及便捷的快速隐藏功能，适合多场景下的阅读使用。
+## 版本记录
 
----
-
-## ✨ 核心功能
-
-- **轻量原生**：基于 C/C++ 与 Win32 API 开发，无臃肿依赖，系统资源开销极小。
-- **本地阅读格式支持**：
-  - 支持 `TXT` 文件，内置文本编码自动识别机制，避免繁体与非中文系统的乱码问题。
-  - 支持 `EPUB`、`MOBI` 格式电子书解析与阅读。
-- **在线书源阅读**：
-  - 支持基于 XPath 规则的自定义书源配置，可抓取并阅读网络连载小说。
-  - 支持简易模式：可直接输入小说目录页 URL 自动提取章节，无需事先编写书源。
-  - 支持正文文本过滤（关键字过滤、正则表达式匹配），去除无用文本与广告信息。
-  - 支持手动刷新连载目录（`F5`）与章节内容（`Ctrl + F5`）。
-- **局域网 Web 阅读**：
-  - 支持接入局域网内「开源阅读 (Legado)」的 Web 服务，便于在 PC 端无缝阅读移动端书库。
-- **窗口与显示调节**：
-  - 支持无边框极简模式（`F12`）、全屏模式（`F11`）。
-  - 支持窗口透明度与字体透明度调节（无边框模式下支持背景全透明、文字不透明显示）。
-  - 支持快速隐藏窗口（`Alt + H`，或鼠标左右键同时按下）、鼠标移出窗口自动隐藏。
-  - 支持自动翻页、左右侧区域点击翻页及滚轮平滑滚动。
-- **排版与渲染**：
-  - 绘图引擎支持 Direct2D 硬件加速，旧版操作系统自动降级兼容 GDI+。
-  - 丰富的排版参数调节：字体、字号、颜色、字距、行距、段距、内边距、压缩空行、首行缩进及英文自动换行（Word wrap）。
-  - 支持背景纯色、取色器与背景图片平铺。
-  - 支持自定义正则表达式解析小说章节目录。
-- **转换工具**：
-  - 提供辅助转换工具 [`tool/olweb2txt.exe`](tool/olweb2txt.exe)，可将程序缓存的 `.ol` 和 `.web` 文件转换为标准 `.txt` 纯文本文件。
-
----
-
-## 🚀 下载与版本说明
-
-最新程序包可在 [GitHub Releases](https://github.com/binbyu/Reader/releases) 页面获取。各构建版本说明如下：
-
-| 版本分类 | 运行环境与说明 |
-| :--- | :--- |
-| **正式版 x64** | 适用于 64 位 Windows 系统（不支持 Windows XP 及以下系统） |
-| **正式版 x86/win32** | 适用于 32 位及 64 位 Windows 系统，**兼容 Windows XP 及以上系统** |
-| **无网络版 (Networkless)** | 移除了网络请求与爬虫相关模块，适用于纯本地离线阅读环境 |
-| **调试版 (Debug)** | 输出详细的运行日志与诊断信息，便于排查书源配置规则 |
-
-> 详细的各版本演进历程与更新明细，请直接查阅：👉 **[CHANGELOG.md (版本更新日志)](CHANGELOG.md)**。
-
----
-
-## 📚 使用指南与相关文档
-
-- **[版本更新日志 (CHANGELOG.md)](CHANGELOG.md)**：查看最新功能、历史版本迭代及 Bug 修复记录。
-- **[书源配置说明 (doc/bs.md)](doc/bs.md)**：包含详细的书源规则说明、XPath 提取方法及参数配置教学。
-- **[书源参考模板 (misc/bs.json)](misc/bs.json)**：预置书源示例文件，可在软件“书源配置”页面通过“导入”功能加载。
-- **[缓存转换工具 (tool/olweb2txt.exe)](tool/olweb2txt.exe)**：可将缓存的 `.ol` / `.web` 文件转换为本地 `.txt` 格式。
-- **[完整使用说明 (misc/readme.txt)](misc/readme.txt)**：包含按键配置、高级功能、目录解析正则等详细参考手册。
-
----
-
-## ⌨️ 常用快捷键
-
-> 所有快捷键与热键均可在菜单 **【设置】 > 【按键设置】** 中自行修改。
-
-| 类别 | 快捷键 | 功能说明 |
-| :--- | :--- | :--- |
-| **窗口控制** | `Alt + H` | 快速隐藏 / 显示窗口（亦可鼠标左右键同时按下） |
-| | `F12` | 隐藏 / 显示窗口边框 |
-| | `Ctrl + 鼠标滚轮` | 调节窗口透明度（无边框下支持背景透明、文字不透明） |
-| | `Alt + 鼠标滚轮` | 调节字体透明度 |
-| | `Ctrl + Alt + Shift + P` | 开启 / 关闭“鼠标移出窗口后自动隐藏” |
-| **界面视图** | `F11` / `Esc` | 全屏切换 / 退出全屏 |
-| | `Ctrl + =` / `Ctrl + -` | 字体放大 / 缩小 |
-| | `Ctrl + T` | 窗口置顶 / 取消置顶 |
-| **翻页与导航** | `空格键` | 开始 / 停止自动翻页 |
-| | `←` / `→` | 上一页 / 下一页 |
-| | `Ctrl + ←` / `Ctrl + →` | 跳转至上一章 / 下一章 |
-| | `↑` / `↓` | 向上 / 向下滚动指定行数 |
-| **阅读操作** | `Ctrl + O` | 打开文件（亦支持文件直接拖拽入窗口） |
-| | `Ctrl + F` | 全文关键字查找与定位 |
-| | `Ctrl + G` | 按百分比快速跳转进度 |
-| | `Ctrl + M` | 添加书签 |
-| | `Ctrl + E` | 进入文本编辑与复制模式 |
-| **在线小说** | `F5` | 刷新当前在线小说的章节列表 |
-| | `Ctrl + F5` | 强制刷新并重新获取当前章节内容 |
-
----
-
-## ❓ 常见问题 (FAQ)
-
-<details>
-<summary><b>1. 按 F12 无法隐藏边框？</b></summary>
-
-部分笔记本电脑默认开启了 Fn 功能键锁定，请尝试按 `Fn + F12`；或进入菜单 **【设置】>【按键设置】** 将该功能重新绑定到其他按键。
-</details>
-
-<details>
-<summary><b>2. 打开小说后出现乱码？</b></summary>
-
-软件内置编码自动识别逻辑。若遇到极少数编码异常情况，请检查菜单 **【设置】>【字体设置】**，确认未选用以 `@` 字符开头的竖排字体。
-</details>
-
-<details>
-<summary><b>3. 英文排版时单词被断行截断？</b></summary>
-
-请在菜单 **【设置】>【显示设置】** 中勾选 **【Word wrap】** 选项，即可按照完整英文单词进行换行。
-</details>
-
-<details>
-<summary><b>4. 关于杀毒软件报毒提示？</b></summary>
-
-本项目源码完全开放，无任何恶意行为。由于个人开源项目未购买商业代码签名证书，部分杀毒软件可能产生误报，属于正常现象，请加入信任白名单即可。
-</details>
-
-<details>
-<summary><b>5. 软件异常或需要恢复初始状态？</b></summary>
-
-删除程序同级目录下的配置文件 `.settings.json`（早期版本为隐藏文件 `.cache.dat`），重启程序即可恢复至默认设置。
-</details>
-
----
-
-## 📜 软件策略与免责声明
-
-1. **项目性质**：Reader 为个人开源、免费软件，主要用于学习交流与电子书阅读，版权归作者所有。
-2. **使用限制**：本软件严禁用于非法用途，严禁用于任何商业目的。
-3. **内容免责**：软件本身不提供、不存储任何网络文学版权内容。在线书源及 Web 服务所获取的文本均来自第三方公开网页或用户自建服务，第三方内容的合法性与准确性由对应来源负责。
-4. **版权保护**：所有图书作品版权归原作者及权利人所有，倡导大家前往正规渠道阅读与支持正版文学作品。
-
----
-
-## 🤝 鸣谢与联系
-
-感谢所有向本项目提出反馈建议和提交代码的朋友。
-
-- **更新日志**：[CHANGELOG.md](CHANGELOG.md)
-- **作者邮箱**：binbyu@qq.com
-- **项目主页**：[https://github.com/binbyu/Reader](https://github.com/binbyu/Reader)
+| 版本 | 内容 |
+|---|---|
+| **v6**（2026-12-30） | 修复单按 Ctrl 就恢复隐藏窗口；Ctrl + Alt 实际同时按住才触发、任一键松开即复位；每次按键用 `GetAsyncKeyState` 校正另一个修饰键 |
+| v5 | Windows 10 22H2 适配：`SingleApp::bringToForeground`、`--restore-helper` 提权恢复助手、第二实例通过 `AllowSetForegroundWindow` + `WM_RESTORE_WINDOW` 唤起 |
+| v4 | 放宽键盘钩子焦点判定、`IDT_AUTOHIDE` 焦点自愈、`showWindow(true)` 设置焦点 |
+| 构建定制 | x64 Release networkless；`build_reader.ps1` 自动去除 `ENABLE_NETWORK` 并在结束后恢复工程文件 |
